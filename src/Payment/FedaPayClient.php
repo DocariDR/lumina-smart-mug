@@ -83,6 +83,15 @@ final class FedaPayClient
     }
 
     /** @return array<string, mixed> */
+    public function retrieveTransaction(string $transactionId): array
+    {
+        if (!ctype_digit($transactionId) || (int) $transactionId < 1) {
+            throw new FedaPayException('Identifiant de transaction FedaPay invalide.');
+        }
+        return $this->request('GET', '/transactions/' . rawurlencode($transactionId));
+    }
+
+    /** @return array<string, mixed> */
     private function request(string $method, string $path, ?array $payload = null): array
     {
         $baseUrl = $this->environment === 'live' ? self::LIVE_BASE_URL : self::SANDBOX_BASE_URL;
