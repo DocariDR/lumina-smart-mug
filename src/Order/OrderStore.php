@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
+
 namespace Lumina\Order;
+
 interface OrderStore
 {
     /**
@@ -15,4 +17,7 @@ interface OrderStore
 
     /** Passe une commande en attente à « failed » quand le paiement n'a pas pu être lancé. */
     public function markPaymentFailed(string $reference): void;
+
+    /** @return array{transaction_id:?string,total_xof:int,status:string}|null */
+    public function paymentSnapshot(string $reference): ?array;
 }

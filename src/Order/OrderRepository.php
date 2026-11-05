@@ -1,8 +1,11 @@
 <?php
 declare(strict_types=1);
+
 namespace Lumina\Order;
+
 use PDO;
 use Throwable;
+
 final class OrderRepository implements OrderStore
 {
     public function __construct(private readonly PDO $pdo)
@@ -59,6 +62,26 @@ final class OrderRepository implements OrderStore
             WHERE order_reference = :reference AND status = 'pending'
             SQL);
         $statement->execute(['reference' => $reference]);
+    }
+
+    public function paymentSnapshot(string $reference): ?array
+    {
+        $statement = $this->pdo->prepare(<<<'SQL'
+            SELECT payment_session_id AS transaction_id, total_xof, status
+            FROM orders
+            WHERE order_reference = :reference
+            LIMIT 1
+            SQL);
+        $statement->execute(['reference' => $reference]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+        return [
+            'transaction_id' => is_string($row['transaction_id'] ?? null) ? $row['transaction_id'] : null,
+            'total_xof' => (int) $row['total_xof'],
+            'status' => (string) $row['status'],
+        ];
     }
 
     /** @param array<string, mixed> $order */
