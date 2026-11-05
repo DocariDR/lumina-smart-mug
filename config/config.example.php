@@ -39,6 +39,11 @@ return [
         'api_key' => 'REPLACE_WITH_SANDBOX_SECRET_KEY', // sk_sandbox_… en sandbox, sk_live_… en live
         'timeout' => 20,
     ],
+    // Secret propre à l'endpoint configuré dans le tableau de bord FedaPay.
+    'fedapay_webhook' => [
+        'secret' => 'REPLACE_WITH_FEDAPAY_WEBHOOK_SECRET',
+        'tolerance' => 300,
+    ],
 
     // 'outbox' : les emails sont écrits dans storage/outbox/ (développement uniquement).
     // 'smtp'   : envoi réel via un fournisseur SMTP (production). Ne pas utiliser le sandbox Mailtrap en production.
