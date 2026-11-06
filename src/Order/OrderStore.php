@@ -20,4 +20,6 @@ interface OrderStore
 
     /** @return array{transaction_id:?string,total_xof:int,status:string}|null */
     public function paymentSnapshot(string $reference): ?array;
+
+    public function markPaymentApproved(string $reference, string $transactionId, int $amountXof): bool;
 }
