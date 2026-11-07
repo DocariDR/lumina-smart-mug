@@ -37,6 +37,8 @@ final class PaymentVerificationService
         }
         if ($status === 'approved') {
             $applied = $this->orders->markPaymentApproved($reference, $transactionId, $remoteAmount);
+        } elseif (in_array($status, ['canceled', 'cancelled', 'declined'], true)) {
+            $applied = $this->orders->markPaymentDeclined($reference, $transactionId, $remoteAmount);
         } else {
             $applied = false;
         }
