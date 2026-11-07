@@ -22,4 +22,6 @@ interface OrderStore
     public function paymentSnapshot(string $reference): ?array;
 
     public function markPaymentApproved(string $reference, string $transactionId, int $amountXof): bool;
+
+    public function markPaymentDeclined(string $reference, string $transactionId, int $amountXof): bool;
 }

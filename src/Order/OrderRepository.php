@@ -109,6 +109,25 @@ final class OrderRepository implements OrderStore
             && $snapshot['total_xof'] === $amountXof;
     }
 
+    public function markPaymentDeclined(string $reference, string $transactionId, int $amountXof): bool
+    {
+        $statement = $this->pdo->prepare(<<<'SQL'
+            UPDATE orders
+            SET status = 'failed'
+            WHERE order_reference = :reference
+              AND payment_provider = 'fedapay'
+              AND payment_session_id = :transaction_id
+              AND total_xof = :amount_xof
+              AND status = 'pending'
+            SQL);
+        $statement->execute([
+            'reference' => $reference,
+            'transaction_id' => $transactionId,
+            'amount_xof' => $amountXof,
+        ]);
+        return $statement->rowCount() === 1;
+    }
+
     /** @param array<string, mixed> $order */
     private function insertPending(array $order): void
     {
