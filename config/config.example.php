@@ -18,6 +18,14 @@ return [
     // Clé secrète longue et aléatoire, utilisée pour pseudonymiser les adresses IP
     'ip_salt' => 'replace-with-a-long-random-string',
 
+    // Adresses IP des proxies ou load balancers placés devant le site (vide si le serveur est exposé directement).
+    // Seules ces adresses peuvent fournir X-Forwarded-For. Sans proxy, laisser vide.
+    'trusted_proxies' => [],
+
+    // Diagnostic uniquement : écrit dans le journal l'adresse IP vue lors d'un refus de limitation de débit.
+    // Laisser à false en production : les adresses sont sinon conservées en clair dans les journaux.
+    'log_client_ip' => false,
+
     // Paramètres de la précommande. Montants en centimes, en USD. Livraison aux États-Unis uniquement.
     'product' => [
         'name' => 'Lumina Mug Gen 2',
@@ -33,9 +41,11 @@ return [
         'rate_at' => '2026-11-02 00:00:00',
     ],
 
-    // V4.2 : la clé secrète reste uniquement dans config/config.php.
+    // La clé secrète FedaPay reste uniquement dans ce fichier, jamais dans le dépôt ni dans le code publié.
     'fedapay' => [
         'environment' => 'sandbox',
+        // Passer à true uniquement après validation des mentions légales et des tests en sandbox.
+        'allow_live' => false,
         'api_key' => 'REPLACE_WITH_SANDBOX_SECRET_KEY', // sk_sandbox_… en sandbox, sk_live_… en live
         'timeout' => 20,
     ],
