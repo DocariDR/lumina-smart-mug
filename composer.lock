@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "837eee32878ae18e53faa593a3019609",
+    "content-hash": "aae98863afe81311ffe5ce02b79b8512",
     "packages": [
         {
             "name": "phpmailer/phpmailer",
@@ -99,7 +99,8 @@
         "php": "^8.4",
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
-        "ext-curl": "*"
+        "ext-curl": "*",
+        "ext-mbstring": "*"
     },
     "platform-dev": {},
     "plugin-api-version": "2.9.0"
