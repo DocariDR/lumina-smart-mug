@@ -58,3 +58,12 @@ CREATE TABLE IF NOT EXISTS orders (
     CONSTRAINT chk_orders_country CHECK (country_code = 'US'),
     CONSTRAINT chk_orders_xof CHECK (total_xof > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Limitation de débit par action et par adresse hachée
+CREATE TABLE IF NOT EXISTS rate_limits (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    action VARCHAR(32) NOT NULL,
+    ip_hash CHAR(64) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_rate_limits_lookup (action, ip_hash, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
