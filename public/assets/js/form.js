@@ -12,6 +12,7 @@
         'check-email': 'Almost done! Check your inbox to confirm your subscription.',
         confirmed: 'Thanks! Your subscription is confirmed.',
         'token-invalid': 'This confirmation link is invalid or has expired. Please subscribe again.',
+        'rate-limited': 'Too many attempts. Please wait a few minutes and try again.',
         error: 'Something went wrong. Please try again in a few minutes.'
     };
 
