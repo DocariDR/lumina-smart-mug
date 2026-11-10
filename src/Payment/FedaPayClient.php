@@ -22,6 +22,10 @@ final class FedaPayClient
         }
         // Les clés FedaPay commencent par sk_sandbox_ ou sk_live_ : une clé d'un autre environnement
         // (ou un placeholder copié) est refusée avant tout appel réseau.
+        // Le mode live n'est accepté que si l'opérateur l'a explicitement autorisé dans la configuration.
+        if ($environment === 'live' && ($config['allow_live'] ?? false) !== true) {
+            throw new FedaPayException('Environnement live refusé : fedapay.allow_live doit valoir true dans config/config.php.');
+        }
         $apiKey = trim((string) ($config['api_key'] ?? ''));
         $expectedPrefix = $environment === 'live' ? 'sk_live_' : 'sk_sandbox_';
         if (!str_starts_with($apiKey, $expectedPrefix) || strlen($apiKey) <= strlen($expectedPrefix)) {
@@ -31,15 +35,20 @@ final class FedaPayClient
         $this->apiKey = $apiKey;
     }
 
-    /** @return array{transaction_id:string,payment_url:string} */
-    public function createTransactionAndToken(
+    /**
+     * Étape 1 : crée la transaction et retourne son identifiant.
+     *
+     * L'appelant doit enregistrer cet identifiant dans la commande avant l'étape 2, pour que la
+     * transaction reste rapprochable même si la suite échoue.
+     */
+    public function createTransaction(
         string $description,
         int $amountXof,
         string $email,
         string $customerName,
         string $callbackUrl,
         string $merchantReference,
-    ): array {
+    ): string {
         if ($amountXof < 1) {
             throw new FedaPayException('Montant FedaPay invalide.');
         }
@@ -62,8 +71,22 @@ final class FedaPayClient
             ['transaction', 'id'],
             ['id'],
         ]);
-        if ($transactionId === null) {
-            throw new FedaPayException('Réponse FedaPay sans identifiant de transaction.');
+        if ($transactionId === null || !ctype_digit($transactionId) || (int) $transactionId < 1) {
+            throw new FedaPayException('Réponse FedaPay sans identifiant de transaction exploitable.');
+        }
+
+        return $transactionId;
+    }
+
+    /**
+     * Étape 2 : demande l'URL de paiement d'une transaction déjà créée.
+     *
+     * @return string URL HTTPS hébergée sur un domaine FedaPay
+     */
+    public function createPaymentUrl(string $transactionId): string
+    {
+        if (!ctype_digit($transactionId) || (int) $transactionId < 1) {
+            throw new FedaPayException('Identifiant de transaction FedaPay invalide.');
         }
         $tokenResponse = $this->request('POST', '/transactions/' . rawurlencode($transactionId) . '/token');
         $paymentUrl = $this->extractString($tokenResponse, [
@@ -79,7 +102,8 @@ final class FedaPayClient
         if (!is_string($host) || !str_ends_with(strtolower($host), '.fedapay.com')) {
             throw new FedaPayException('URL de paiement inattendue.');
         }
-        return ['transaction_id' => $transactionId, 'payment_url' => $paymentUrl];
+
+        return $paymentUrl;
     }
 
     /** @return array<string, mixed> */
@@ -121,19 +145,23 @@ final class FedaPayClient
         // Pas de curl_close() : depuis PHP 8.5 l'appel est déprécié et sans effet, la ressource est libérée automatiquement.
 
         if ($body === false) {
-            throw new FedaPayException('Appel FedaPay impossible : ' . $curlError);
+            throw new FedaPayTransientException('Appel FedaPay impossible : ' . $curlError);
         }
         try {
             $decoded = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
         } catch (\JsonException $exception) {
-            throw new FedaPayException('Réponse FedaPay invalide (HTTP ' . $status . ').', 0, $exception);
+            throw new FedaPayTransientException('Réponse FedaPay invalide (HTTP ' . $status . ').', 0, $exception);
         }
         if ($status < 200 || $status >= 300 || !is_array($decoded)) {
             // Le message renvoyé par FedaPay est journalisé pour le diagnostic (sans la clé ni le corps complet).
             $detail = is_array($decoded) && is_string($decoded['message'] ?? null)
                 ? ' : ' . mb_substr($decoded['message'], 0, 200)
                 : '';
-            throw new FedaPayException('FedaPay a refusé la requête (HTTP ' . $status . ')' . $detail . '.');
+            $message = 'FedaPay a refusé la requête (HTTP ' . $status . ')' . $detail . '.';
+            // 5xx et 429 : panne ou limitation temporaire. Les autres codes 4xx sont définitifs.
+            throw $status >= 500 || $status === 429
+                ? new FedaPayTransientException($message)
+                : new FedaPayException($message);
         }
         return $decoded;
     }

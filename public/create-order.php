@@ -1,9 +1,14 @@
 <?php
 declare(strict_types=1);
+
 use Lumina\Order\OrderService;
 use Lumina\Order\OrderValidationException;
+use Lumina\Database\Connection;
+use Lumina\Http\ClientIp;
 use Lumina\Payment\FedaPayClient;
+use Lumina\RateLimit\RateLimiter;
 use Lumina\Subscription\EmailValidator;
+
 require_once __DIR__ . '/../src/bootstrap.php';
 start_secure_session();
 
@@ -46,6 +51,39 @@ function keep_order_input(array $post): array
     return $kept;
 }
 
+// Limitation de débit : 10 commandes par adresse et par heure.
+try {
+    $rateConfig = require __DIR__ . '/../config/config.php';
+    $clientIp = ClientIp::resolve($_SERVER, $rateConfig['trusted_proxies'] ?? []);
+    $limiter = new RateLimiter(Connection::create($rateConfig['db']), $rateConfig['ip_salt']);
+    if (!$limiter->allow('order', $clientIp, 10, 60)) {
+        if (!empty($rateConfig['log_client_ip'])) {
+            error_log(sprintf(
+                'Lumina : limite de commandes atteinte, IP vue %s (REMOTE_ADDR=%s, X-Forwarded-For=%s)',
+                $clientIp,
+                $_SERVER['REMOTE_ADDR'] ?? '-',
+                $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '-',
+            ));
+        }
+        header('Location: /order.php?status=rate-limited', true, 303);
+        exit;
+    }
+} catch (Throwable $exception) {
+    error_log('Lumina : limitation de débit indisponible : ' . $exception->getMessage());
+    header('Location: /order.php?status=error', true, 303);
+    exit;
+}
+
+/** Passe la commande en échec sans jamais masquer l'erreur initiale au client. */
+function markOrderFailed(\Lumina\Order\OrderService $orders, string $reference): void
+{
+    try {
+        $orders->markPaymentFailed($reference);
+    } catch (Throwable $markException) {
+        error_log('Lumina : marquage de la commande en échec impossible : ' . $markException->getMessage());
+    }
+}
+
 try {
     /** @var OrderService $orders */
     $orders = require __DIR__ . '/../src/order-service.php';
@@ -79,7 +117,10 @@ try {
         throw new RuntimeException('app_url absente ou sans https:// dans config/config.php.');
     }
     $callbackUrl = $appUrl . '/payment-return.php?order=' . rawurlencode($result['reference']);
-    $payment = $fedapay->createTransactionAndToken(
+
+    // Étape 1 : la transaction FedaPay est créée, puis son identifiant est enregistré tout de suite
+    // dans la commande. Sans ce lien, un paiement approuvé ne pourrait plus être rapproché.
+    $transactionId = $fedapay->createTransaction(
         'Lumina Smart Mug preorder #' . $result['reference'],
         $result['total_xof'],
         EmailValidator::normalize((string) ($_POST['email'] ?? '')),
@@ -87,19 +128,27 @@ try {
         $callbackUrl,
         $result['reference'],
     );
-    $orders->attachPayment($result['reference'], 'fedapay', $payment['transaction_id']);
+    $orders->attachPayment($result['reference'], 'fedapay', $transactionId);
 } catch (Throwable $exception) {
-    error_log('Lumina : paiement FedaPay impossible : ' . $exception->getMessage());
-    // La commande ne doit pas rester « pending » sans paiement : elle ne bloquera pas une nouvelle tentative.
-    try {
-        $orders->markPaymentFailed($result['reference']);
-    } catch (Throwable $markException) {
-        error_log('Lumina : marquage de la commande en échec impossible : ' . $markException->getMessage());
-    }
+    // Aucune transaction liée : aucune URL de paiement n'a été remise au client, donc rien ne peut être payé.
+    error_log('Lumina : transaction FedaPay impossible : ' . $exception->getMessage());
+    markOrderFailed($orders, $result['reference']);
+    header('Location: /order.php?status=payment-error', true, 303);
+    exit;
+}
+
+try {
+    // Étape 2 : l'URL de paiement n'est demandée qu'une fois la transaction liée à la commande.
+    $paymentUrl = $fedapay->createPaymentUrl($transactionId);
+} catch (Throwable $exception) {
+    // La transaction existe et reste liée à la commande : si elle était approuvée, le rapprochement
+    // (PaymentVerificationService) l'appliquerait quand même, grâce à markPaymentApproved().
+    error_log('Lumina : URL de paiement FedaPay impossible (transaction ' . $transactionId . ') : ' . $exception->getMessage());
+    markOrderFailed($orders, $result['reference']);
     header('Location: /order.php?status=payment-error', true, 303);
     exit;
 }
 
 unset($_SESSION['order_old'], $_SESSION['order_errors']);
-header('Location: ' . $payment['payment_url'], true, 303);
+header('Location: ' . $paymentUrl, true, 303);
 exit;
