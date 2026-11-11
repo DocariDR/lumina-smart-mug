@@ -1,39 +1,26 @@
 <?php
 declare(strict_types=1);
-
 namespace Lumina\Order;
-
 use PDO;
 use Throwable;
-
 final class OrderRepository implements OrderStore
 {
     public function __construct(private readonly PDO $pdo)
     {
     }
 
+    /**
+     * Crée une commande en attente.
+     *
+     * Aucune commande existante n'est annulée ici. Une tentative précédente peut encore être
+     * payée par le client (retour arrière, deuxième onglet) : la marquer « cancelled » rendrait
+     * un paiement réussi impossible à rapprocher. Les commandes abandonnées restent « pending ».
+     *
+     * @param array<string, mixed> $order
+     */
     public function createPending(array $order): void
     {
-        $this->pdo->beginTransaction();
-        try {
-            // Un client qui a fermé la page de paiement peut réessayer tout de suite :
-            // l'ancienne tentative est annulée, et non bloquée.
-            $cancel = $this->pdo->prepare(<<<'SQL'
-                UPDATE orders
-                SET status = 'cancelled', cancelled_at = NOW()
-                WHERE email = :email AND quantity = :quantity AND status = 'pending'
-                  AND created_at >= (NOW() - INTERVAL 10 MINUTE)
-                SQL);
-            $cancel->execute(['email' => $order['email'], 'quantity' => $order['quantity']]);
-
-            $this->insertPending($order);
-            $this->pdo->commit();
-        } catch (Throwable $exception) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
-            throw $exception;
-        }
+        $this->insertPending($order);
     }
 
     public function attachPayment(string $reference, string $provider, string $transactionId): void
@@ -84,6 +71,13 @@ final class OrderRepository implements OrderStore
         ];
     }
 
+    /**
+     * Passe une commande à « paid » quand FedaPay a approuvé la transaction qui lui est liée.
+     *
+     * L'approbation distante fait foi : une commande « failed » ou « cancelled » (par exemple
+     * après un échec technique ou une ancienne tentative) est quand même rapprochée. Les états
+     * « paid », « refunded » et « fulfilled » ne sont jamais modifiés ici.
+     */
     public function markPaymentApproved(string $reference, string $transactionId, int $amountXof): bool
     {
         $statement = $this->pdo->prepare(<<<'SQL'
@@ -93,7 +87,7 @@ final class OrderRepository implements OrderStore
               AND payment_provider = 'fedapay'
               AND payment_session_id = :transaction_id
               AND total_xof = :amount_xof
-              AND status = 'pending'
+              AND status IN ('pending', 'failed', 'cancelled')
             SQL);
         $statement->execute([
             'reference' => $reference,
@@ -107,6 +101,25 @@ final class OrderRepository implements OrderStore
         return $snapshot !== null && $snapshot['status'] === 'paid'
             && $snapshot['transaction_id'] === $transactionId
             && $snapshot['total_xof'] === $amountXof;
+    }
+
+    /**
+     * Passe une commande « pending » en « failed » quand le client a quitté la page de paiement
+     * sans payer (retour avec close=true et transaction encore « pending »). Si FedaPay approuve
+     * la transaction ensuite, le webhook la rapprochera (markPaymentApproved accepte « failed »).
+     */
+    public function markPaymentAbandoned(string $reference, string $transactionId): bool
+    {
+        $statement = $this->pdo->prepare(<<<'SQL'
+            UPDATE orders
+            SET status = 'failed'
+            WHERE order_reference = :reference
+              AND payment_provider = 'fedapay'
+              AND payment_session_id = :transaction_id
+              AND status = 'pending'
+            SQL);
+        $statement->execute(['reference' => $reference, 'transaction_id' => $transactionId]);
+        return $statement->rowCount() === 1;
     }
 
     public function markPaymentDeclined(string $reference, string $transactionId, int $amountXof): bool
