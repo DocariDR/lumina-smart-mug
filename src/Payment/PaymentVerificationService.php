@@ -13,7 +13,7 @@ final class PaymentVerificationService
     ) {
     }
     /** @return array{status:string,applied:bool,transaction_id:string,amount_xof:int} */
-    public function verifyAndApply(string $reference, ?string $expectedTransactionId = null): array
+    public function verifyAndApply(string $reference, ?string $expectedTransactionId = null, bool $returnedFromCheckout = false): array
     {
         $snapshot = $this->orders->paymentSnapshot($reference);
         if ($snapshot === null || $snapshot['transaction_id'] === null) {
@@ -37,8 +37,23 @@ final class PaymentVerificationService
         }
         if ($status === 'approved') {
             $applied = $this->orders->markPaymentApproved($reference, $transactionId, $remoteAmount);
+            if (!$applied) {
+                // Paiement réel accepté par FedaPay mais non rapprochable automatiquement
+                // (commande remboursée ou déjà traitée autrement) : à traiter manuellement.
+                error_log(sprintf(
+                    'Lumina : RAPPROCHEMENT REQUIS, paiement FedaPay approuvé (transaction %s, commande %s) non appliqué.',
+                    $transactionId,
+                    $reference,
+                ));
+            }
         } elseif (in_array($status, ['canceled', 'cancelled', 'declined'], true)) {
             $applied = $this->orders->markPaymentDeclined($reference, $transactionId, $remoteAmount);
+        } elseif ($status === 'pending' && $returnedFromCheckout) {
+            // Le client a quitté la page de paiement sans payer : la commande passe en échec.
+            $applied = $this->orders->markPaymentAbandoned($reference, $transactionId);
+            if ($applied) {
+                $status = 'abandoned';
+            }
         } else {
             $applied = false;
         }
