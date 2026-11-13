@@ -39,6 +39,7 @@ $messages = [
     'csrf' => 'Your form session has expired. Please reload the page and try again.',
     'error' => 'The order could not be saved. Please try again in a few moments.',
     'payment-error' => 'The secure payment page could not be opened. No payment was taken. Please try again in a few minutes.',
+    'rate-limited' => 'Too many attempts from your connection. Please wait a few minutes and try again.',
 ];
 $price = number_format(((int) $product['unit_price_cents']) / 100, 2, '.', '');
 $total = number_format(((int) $product['unit_price_cents'] + (int) $product['shipping_cents']) / 100, 2, '.', '');
@@ -55,7 +56,7 @@ $fieldMessages = [
     'postal_code' => 'Enter a valid ZIP code, such as 90210 or 90210-1234.',
     'country_code' => 'We currently ship to the United States only.',
     'quantity' => 'Choose a quantity between 1 and ' . $maxQuantity . '.',
-    'cgv_accepted' => 'Accept the general terms of sale to continue.',
+    'cgv_accepted' => 'Accept the demonstration terms to continue.',
     'privacy_acknowledged' => 'Confirm that you have read the privacy policy to continue.',
 ];
 
@@ -101,9 +102,9 @@ $stateValue = old($oldInput, 'state_code');
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex" />
-    <title>Preorder | Lumina Smart Mug</title>
     <meta name="theme-color" content="#a04000" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%98%95%3C/text%3E%3C/svg%3E" />
+    <title>Preorder | Lumina Smart Mug</title>
     <link rel="stylesheet" href="assets/css/styles.css" />
     <link rel="stylesheet" href="assets/css/v3-overrides.css" />
     <link rel="stylesheet" href="assets/css/order.css" />
@@ -187,7 +188,7 @@ $stateValue = old($oldInput, 'state_code');
 
                     <label class="check-row">
                         <input id="cgv_accepted" type="checkbox" name="cgv_accepted" value="1" required<?= invalid_attrs($errorFields, 'cgv_accepted') ?> />
-                        <span>I accept the <a href="terms.html" target="_blank" rel="noopener">general terms of sale</a>.</span>
+                        <span>I accept the <a href="terms.html" target="_blank" rel="noopener">demonstration terms</a>.</span>
                     </label>
                     <?= field_error($errorFields, $fieldMessages, 'cgv_accepted') ?>
 
@@ -205,10 +206,11 @@ $stateValue = old($oldInput, 'state_code');
                     <p class="total-line" aria-live="polite">Indicative total:
                         <strong><span id="usd-total" data-unit-cents="<?= (int) $product['unit_price_cents'] ?>" data-shipping-cents="<?= (int) $product['shipping_cents'] ?>"><?= $total ?></span> <?= e($currency) ?></strong>
                         <br><strong><span id="xof-total" data-rate-scaled="<?= $fxRateScaled ?>" data-rate-scale="<?= $fxRateScale ?>" data-eur-xof="<?= $eurXofRateScaled ?>" data-eur-xof-scale="<?= $eurXofScale ?>"><?= number_format($defaultXof, 0, ',', ' ') ?></span> XOF</strong>
-                        <br><small>Indicative rate: 1 USD = <?= number_format($fxRateScaled / $fxRateScale, 6, '.', '') ?> EUR, then 1 EUR = 655.957 XOF. The amount charged is fixed when the order is placed.</small>
+                        <br><small>Indicative rate: 1 USD = <?= number_format($fxRateScaled / $fxRateScale, 6, '.', '') ?> EUR, then 1 EUR = 655.957 XOF. This is a sandbox demonstration and not a real commercial charge.</small>
                     </p>
 
-                    <button class="buy-btn" type="submit">Submit my preorder</button>
+                    <button class="buy-btn" type="submit">Continue to the sandbox payment</button>
+                    <p class="order-note">By continuing, you acknowledge that this is a test payment flow. No product will be delivered and no real commercial order is created.</p>
                 </form>
             </div>
     </main>
