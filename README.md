@@ -58,7 +58,7 @@ composer install
 cp config/config.example.php config/config.php
 ```
 
-Renseigne dans `config/config.php` tes identifiants de base de données locale, un `ip_salt` d'au moins 32 caractères (par exemple `openssl rand -hex 32`), le bloc `product` (prix en centimes USD, quantité maximale) et le bloc `fx` (taux USD vers EUR en millionièmes, avec sa date), `app_url` (adresse HTTPS publique du site) et le bloc `fedapay` (environnement `sandbox` et clé secrète `sk_sandbox_...` de ton compte de test), puis importe le schéma :
+Renseigne dans `config/config.php` tes identifiants de base de données locale, un `ip_salt` d'au moins 32 caractères (par exemple `openssl rand -hex 32`), le bloc `product` (prix en centimes USD, quantité maximale) et le bloc `fx` (taux USD vers EUR en millionièmes, avec sa date), `app_url` (adresse HTTPS publique du site) le bloc `fedapay` (environnement `sandbox`, `allow_live` à `false` et clé secrète `sk_sandbox_...` de ton compte de test) et, si tu veux essayer le webhook, le bloc `fedapay_webhook` (secret propre à l'endpoint, donné par le tableau de bord FedaPay), puis importe le schéma :
 
 ```bash
 mysql -u UTILISATEUR -p NOM_DE_BASE < db/schema.sql
@@ -67,7 +67,7 @@ php -S localhost:8000 -t public
 
 Ouvre ensuite `http://localhost:8000`. Avec `'mailer' => 'outbox'`, les emails atterrissent dans `storage/outbox/` : les liens de confirmation et de désinscription s'y trouvent. Pour un vrai envoi, passe à `'mailer' => 'smtp'` et renseigne le bloc `mail` (hôte, port, identifiants, adresse d'expédition). La précommande est disponible sur `http://localhost:8000/order.php`.
 
-Le paiement a besoin d'une adresse de retour en HTTPS accessible depuis Internet : sur `localhost`, le formulaire s'arrête sur le message d'erreur de paiement. Pour tester le parcours complet, utilise un hébergement en HTTPS. Ne versionne jamais `config/config.php` : il contient la clé secrète.
+Le paiement a besoin d'une adresse de retour en HTTPS accessible depuis Internet : sur `localhost`, le formulaire s'arrête sur le message d'erreur de paiement. Pour tester le parcours complet, utilise un hébergement en HTTPS.
 
 ### Mettre à jour le projet
 
@@ -78,8 +78,10 @@ Chaque version se réinstalle à neuf : recrée la base (ou supprime les ancienn
 1. Crée une base `utf8mb4` et un utilisateur dédié, puis importe `db/schema.sql`.
 2. Pointe le domaine vers le dossier `public/` comme racine web (ou utilise la redirection `htdocs/.htaccess` si l'hébergeur l'impose), avec `src/`, `config/` et `storage/` hors de portée du web.
 3. Sans accès à Composer sur le serveur : lance `composer install --no-dev --optimize-autoloader` en local, puis envoie tout le dossier `vendor/` par FTP et vérifie qu'il est complet (`vendor/autoload.php`) avant de passer en mode `smtp`.
-4. Vérifie que la version PHP active du domaine est 8.4, que l'extension cURL est activée et que les appels sortants HTTPS vers `sandbox-api.fedapay.com` passent, puis que `config/` et `storage/` répondent 403 ou 404 depuis le navigateur.
-5. Renseigne `app_url` et la clé du bloc `fedapay` dans le `config/config.php` du serveur. Pour un usage réel, il faudra un compte FedaPay activé, une clé `sk_live_` et des pages légales complétées : ce n'est pas le cas de cette démonstration.
+4. Vérifie que la version PHP active du domaine est 8.4, que les extensions cURL et mbstring sont activées et que les appels sortants HTTPS vers `sandbox-api.fedapay.com` passent, puis que `config/` et `storage/` répondent 403 ou 404 depuis le navigateur.
+5. Renseigne `app_url` et la clé du bloc `fedapay` dans le `config/config.php` du serveur. Derrière un proxy, renseigne `trusted_proxies` ; pour savoir quelle adresse le serveur voit, mets temporairement `log_client_ip` à `true`, puis remets-le à `false` (les adresses seraient sinon écrites en clair dans les journaux).
+6. Pour déclarer le webhook dans FedaPay, l'adresse est `https://ton-domaine/fedapay-webhook.php`. Un hébergement qui bloque les appels entrants ne le recevra pas : le retour du client suffit alors à confirmer le paiement.
+7. Pour un usage réel, il faudrait un compte FedaPay activé, une clé `sk_live_`, `allow_live` à `true` et des pages légales complétées avec l'identité de l'exploitant : ce n'est pas le cas de cette démonstration.
 ## Structure des fichiers
 
 ```
@@ -88,7 +90,9 @@ lumina-smart-mug/
 │   ├── index.html
 │   ├── order.php                   # Formulaire de précommande
 │   ├── create-order.php            # Validation, enregistrement, redirection FedaPay
-│   ├── payment-return.php          # Page de retour (ne confirme pas le paiement)
+│   ├── payment-return.php          # Retour client : vérification par l'API
+│   ├── fedapay-webhook.php         # Réception des événements FedaPay
+│   ├── legal.html
 │   ├── terms.html
 │   ├── privacy.html
 │   ├── subscribe.php
@@ -107,9 +111,12 @@ lumina-smart-mug/
 │   ├── bootstrap.php                # Autoload, session sécurisée, fonctions communes
 │   ├── services.php                 # Câblage newsletter
 │   ├── order-service.php            # Câblage précommande
+│   ├── payment-service.php          # Câblage vérification des paiements
 │   ├── Database/
 │   │   ├── Connection.php
 │   │   └── DuplicateKeyException.php
+│   ├── Http/
+│   │   └── ClientIp.php             # Adresse du client, proxies de confiance
 │   ├── Mail/
 │   │   ├── MailerInterface.php
 │   │   ├── OutboxMailer.php
@@ -123,7 +130,12 @@ lumina-smart-mug/
 │   │   └── UsStates.php
 │   ├── Payment/
 │   │   ├── FedaPayClient.php        # Client cURL de l'API FedaPay
-│   │   └── FedaPayException.php
+│   │   ├── FedaPayException.php
+│   │   ├── FedaPayTransientException.php
+│   │   ├── FedaPayWebhookVerifier.php
+│   │   └── PaymentVerificationService.php
+│   ├── RateLimit/
+│   │   └── RateLimiter.php
 │   └── Subscription/
 │       ├── EmailValidator.php
 │       ├── SubscribeOutcome.php
