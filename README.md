@@ -44,7 +44,7 @@ Landing page du produit Lumina Smart Mug : newsletter avec double opt-in et dés
 - PHP 8.4
 - MySQL 8 ou MariaDB 10.5+ (PDO, requêtes préparées)
 - PHPMailer 7 (installé avec Composer)
-- Extension cURL de PHP, pour l'API FedaPay (compte sandbox pour les essais)
+- Extensions PHP cURL (API FedaPay) et mbstring ; compte FedaPay sandbox pour les essais
 - HTML5 / CSS3
 - JavaScript (vanilla, sans dépendance)
 - Apache (`.htaccess`) pour les en-têtes de sécurité et la protection des dossiers sensibles
@@ -80,7 +80,6 @@ Chaque version se réinstalle à neuf : recrée la base (ou supprime les ancienn
 3. Sans accès à Composer sur le serveur : lance `composer install --no-dev --optimize-autoloader` en local, puis envoie tout le dossier `vendor/` par FTP et vérifie qu'il est complet (`vendor/autoload.php`) avant de passer en mode `smtp`.
 4. Vérifie que la version PHP active du domaine est 8.4, que l'extension cURL est activée et que les appels sortants HTTPS vers `sandbox-api.fedapay.com` passent, puis que `config/` et `storage/` répondent 403 ou 404 depuis le navigateur.
 5. Renseigne `app_url` et la clé du bloc `fedapay` dans le `config/config.php` du serveur. Pour un usage réel, il faudra un compte FedaPay activé, une clé `sk_live_` et des pages légales complétées : ce n'est pas le cas de cette démonstration.
-
 ## Structure des fichiers
 
 ```
