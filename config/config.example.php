@@ -55,6 +55,13 @@ return [
         'tolerance' => 300,
     ],
 
+    // V5 : générer le hash avec password_hash('mot-de-passe-long', PASSWORD_DEFAULT).
+    // Ne jamais mettre le mot de passe en clair dans ce fichier.
+    'admin' => [
+        'username' => 'admin',
+        'password_hash' => 'REPLACE_WITH_PASSWORD_HASH',
+    ],
+
     // 'outbox' : les emails sont écrits dans storage/outbox/ (développement uniquement).
     // 'smtp'   : envoi réel via un fournisseur SMTP (production). Ne pas utiliser le sandbox Mailtrap en production.
     'mailer' => 'outbox',
