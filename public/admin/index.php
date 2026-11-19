@@ -1,0 +1,96 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/_auth.php';
+admin_require_auth();
+
+$search = is_string($_GET['reference'] ?? null) ? $_GET['reference'] : '';
+$status = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
+$page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
+$page = $page === false ? 1 : $page;
+$error = '';
+$result = ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'per_page' => 20, 'search' => trim($search), 'status' => ''];
+try {
+    $services = require __DIR__ . '/../../src/admin-service.php';
+    $result = $services['orders']->search($search, $page, 20, $status);
+} catch (Throwable $exception) {
+    error_log('Lumina admin : lecture des commandes impossible : ' . $exception->getMessage());
+    $error = 'Impossible de charger les commandes. Vérifiez la configuration et la base de données.';
+}
+function admin_query_url(string $search, string $status, int $page): string
+{
+    return '?' . http_build_query(['reference' => $search, 'status' => $status, 'page' => $page]);
+}
+?><!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%98%95%3C/text%3E%3C/svg%3E" />
+    <title>Commandes | Administration Lumina</title>
+    <link rel="stylesheet" href="admin.css" />
+</head>
+<body class="admin-body admin-dashboard">
+    <header class="admin-header">
+        <div><p class="admin-kicker">Lumina Smart Mug V5</p><h1>Commandes</h1></div>
+        <div class="admin-user">Connecté : <strong><?= admin_e($_SESSION['admin_username']) ?></strong>
+            <form method="post" action="logout.php" class="inline-form">
+                <input type="hidden" name="csrf_token" value="<?= admin_e($_SESSION['admin_csrf']) ?>" />
+                <button class="button-secondary" type="submit">Se déconnecter</button>
+            </form>
+        </div>
+    </header>
+    <main class="admin-main">
+        <form class="search-form" method="get">
+            <label for="reference">Rechercher par référence de commande</label>
+            <div class="search-row">
+                <input id="reference" name="reference" type="search" value="<?= admin_e($result['search']) ?>" maxlength="80" placeholder="Ex. 603C703A451E13F8" />
+                <button type="submit">Rechercher</button>
+                <?php if ($result['search'] !== '' || $result['status'] !== ''): ?><a class="button-secondary" href="index.php">Réinitialiser</a><?php endif; ?>
+            </div>
+            <div class="search-row">
+                <label for="status">Statut</label>
+                <select id="status" name="status">
+                    <option value=""<?= $result['status'] === '' ? ' selected' : '' ?>>Tous les statuts</option>
+                    <?php foreach (\Lumina\Admin\OrderAdminRepository::STATUSES as $option): ?>
+                        <option value="<?= admin_e($option) ?>"<?= $result['status'] === $option ? ' selected' : '' ?>><?= admin_e($option) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </form>
+        <?php if ($error !== ''): ?><p class="admin-alert" role="alert"><?= admin_e($error) ?></p><?php endif; ?>
+        <p class="result-count"><?= number_format((int) $result['total'], 0, ',', ' ') ?> commande(s) trouvée(s)</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau des commandes">
+            <table>
+                <caption class="visually-hidden">Liste des commandes</caption>
+                <thead><tr>
+                    <th scope="col">Référence</th><th scope="col">Client</th><th scope="col">Quantité</th><th scope="col">Montant USD</th><th scope="col">Montant XOF</th><th scope="col">Statut</th><th scope="col">Paiement</th><th scope="col">Créée le</th><th scope="col">Payée le</th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($result['items'] as $order): ?>
+                    <tr>
+                        <td><strong><?= admin_e((string) ($order['order_reference'] ?? '')) ?></strong><br><small><?= admin_e((string) ($order['email'] ?? '')) ?></small></td>
+                        <td><?= admin_e((string) ($order['customer_name'] ?? '')) ?></td>
+                        <td><?= (int) ($order['quantity'] ?? 0) ?></td>
+                        <td><?= number_format(((int) ($order['total_cents'] ?? 0)) / 100, 2, ',', ' ') ?> <?= admin_e((string) ($order['currency'] ?? 'USD')) ?></td>
+                        <td><?= number_format((int) ($order['total_xof'] ?? 0), 0, ',', ' ') ?> XOF</td>
+                        <td><span class="status status-<?= admin_e((string) ($order['status'] ?? 'unknown')) ?>"><?= admin_e((string) ($order['status'] ?? '')) ?></span></td>
+                        <td><?= admin_e((string) ($order['payment_provider'] ?? '')) ?><br><small><?= admin_e((string) ($order['payment_session_id'] ?? '')) ?></small></td>
+                        <td><?= admin_e((string) ($order['created_at'] ?? '')) ?></td>
+                        <td><?= admin_e((string) ($order['paid_at'] ?? '')) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                <?php if ($result['items'] === []): ?><tr><td colspan="9" class="empty">Aucune commande à afficher.</td></tr><?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php if ((int) $result['pages'] > 1): ?>
+        <nav class="pagination" aria-label="Pagination">
+            <?php if ((int) $result['page'] > 1): ?><a href="<?= admin_e(admin_query_url((string) $result['search'], (string) $result['status'], (int) $result['page'] - 1)) ?>">Précédente</a><?php endif; ?>
+            <span>Page <?= (int) $result['page'] ?> sur <?= (int) $result['pages'] ?></span>
+            <?php if ((int) $result['page'] < (int) $result['pages']): ?><a href="<?= admin_e(admin_query_url((string) $result['search'], (string) $result['status'], (int) $result['page'] + 1)) ?>">Suivante</a><?php endif; ?>
+        </nav>
+        <?php endif; ?>
+    </main>
+</body>
+</html>
