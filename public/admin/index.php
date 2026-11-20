@@ -7,11 +7,13 @@ $search = is_string($_GET['reference'] ?? null) ? $_GET['reference'] : '';
 $status = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
 $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
 $page = $page === false ? 1 : $page;
+// Taille de page des listes de commandes.
+const ADMIN_PER_PAGE = 20;
 $error = '';
-$result = ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'per_page' => 20, 'search' => trim($search), 'status' => ''];
+$result = ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'per_page' => ADMIN_PER_PAGE, 'search' => trim($search), 'status' => ''];
 try {
     $services = require __DIR__ . '/../../src/admin-service.php';
-    $result = $services['orders']->search($search, $page, 20, $status);
+    $result = $services['orders']->search($search, $page, ADMIN_PER_PAGE, $status);
 } catch (Throwable $exception) {
     error_log('Lumina admin : lecture des commandes impossible : ' . $exception->getMessage());
     $error = 'Impossible de charger les commandes. Vérifiez la configuration et la base de données.';
