@@ -9,8 +9,13 @@ $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
 $page = $page === false ? 1 : $page;
 // Taille de page des listes de commandes.
 const ADMIN_PER_PAGE = 20;
+$subsPage = filter_var($_GET['subs_page'] ?? 1, FILTER_VALIDATE_INT);
+$subsPage = $subsPage === false ? 1 : $subsPage;
 $error = '';
+$subsError = '';
 $result = ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'per_page' => ADMIN_PER_PAGE, 'search' => trim($search), 'status' => ''];
+$subscribers = ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'per_page' => ADMIN_PER_PAGE, 'counts' => ['pending' => 0, 'confirmed' => 0, 'unsubscribed' => 0]];
+$services = null;
 try {
     $services = require __DIR__ . '/../../src/admin-service.php';
     $result = $services['orders']->search($search, $page, ADMIN_PER_PAGE, $status);
@@ -18,10 +23,24 @@ try {
     error_log('Lumina admin : lecture des commandes impossible : ' . $exception->getMessage());
     $error = 'Impossible de charger les commandes. Vérifiez la configuration et la base de données.';
 }
+if ($services !== null) {
+    try {
+        $subscribers = $services['subscribers']->list($subsPage, ADMIN_PER_PAGE);
+    } catch (Throwable $exception) {
+        error_log('Lumina admin : lecture des abonnés impossible : ' . $exception->getMessage());
+        $subsError = 'Impossible de charger les abonnés à la newsletter.';
+    }
+}
 function admin_query_url(string $search, string $status, int $page): string
 {
     return '?' . http_build_query(['reference' => $search, 'status' => $status, 'page' => $page]);
 }
+function admin_subs_url(int $page): string
+{
+    // Conserve les filtres des commandes et ne change que la page des abonnés.
+    return '?' . http_build_query(array_merge($_GET, ['subs_page' => $page]));
+}
+const ADMIN_SUBSCRIBER_LABELS = ['pending' => 'En attente', 'confirmed' => 'Confirmé', 'unsubscribed' => 'Désabonné'];
 ?><!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -93,6 +112,43 @@ function admin_query_url(string $search, string $status, int $page): string
             <?php if ((int) $result['page'] < (int) $result['pages']): ?><a href="<?= admin_e(admin_query_url((string) $result['search'], (string) $result['status'], (int) $result['page'] + 1)) ?>">Suivante</a><?php endif; ?>
         </nav>
         <?php endif; ?>
+
+        <details class="subscribers-section"<?= (int) $subscribers['page'] > 1 ? ' open' : '' ?>>
+            <summary>Abonnés à la newsletter <span class="result-count">(<?= number_format((int) $subscribers['total'], 0, ',', ' ') ?>)</span></summary>
+            <div class="subscribers-body">
+                <?php if ($subsError !== ''): ?><p class="admin-alert" role="alert"><?= admin_e($subsError) ?></p><?php endif; ?>
+                <p class="result-count">Confirmés : <?= (int) $subscribers['counts']['confirmed'] ?> · En attente : <?= (int) $subscribers['counts']['pending'] ?> · Désabonnés : <?= (int) $subscribers['counts']['unsubscribed'] ?></p>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau des abonnés à la newsletter">
+                    <table class="subscribers-table">
+                        <caption class="visually-hidden">Liste des abonnés à la newsletter</caption>
+                        <thead><tr>
+                            <th scope="col">Adresse e-mail</th><th scope="col">Statut</th><th scope="col">Inscrit le</th><th scope="col">Consentement</th><th scope="col">Confirmé le</th><th scope="col">Désabonné le</th>
+                        </tr></thead>
+                        <tbody>
+                        <?php foreach ($subscribers['items'] as $subscriber): ?>
+                            <?php $subStatus = (string) ($subscriber['status'] ?? ''); ?>
+                            <tr>
+                                <td><?= admin_e((string) ($subscriber['email'] ?? '')) ?></td>
+                                <td><span class="status status-<?= admin_e($subStatus) ?>"><?= admin_e(ADMIN_SUBSCRIBER_LABELS[$subStatus] ?? $subStatus) ?></span></td>
+                                <td><?= admin_e((string) ($subscriber['created_at'] ?? '')) ?></td>
+                                <td><?= admin_e((string) ($subscriber['consent_at'] ?? '')) ?><br><small>Version <?= admin_e((string) ($subscriber['consent_version'] ?? '')) ?></small></td>
+                                <td><?= admin_e((string) ($subscriber['confirmed_at'] ?? '')) ?></td>
+                                <td><?= admin_e((string) ($subscriber['unsubscribed_at'] ?? '')) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        <?php if ($subscribers['items'] === []): ?><tr><td colspan="6" class="empty">Aucun abonné pour le moment.</td></tr><?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <?php if ((int) $subscribers['pages'] > 1): ?>
+                <nav class="pagination" aria-label="Pagination des abonnés">
+                    <?php if ((int) $subscribers['page'] > 1): ?><a href="<?= admin_e(admin_subs_url((int) $subscribers['page'] - 1)) ?>">Précédente</a><?php endif; ?>
+                    <span>Page <?= (int) $subscribers['page'] ?> sur <?= (int) $subscribers['pages'] ?></span>
+                    <?php if ((int) $subscribers['page'] < (int) $subscribers['pages']): ?><a href="<?= admin_e(admin_subs_url((int) $subscribers['page'] + 1)) ?>">Suivante</a><?php endif; ?>
+                </nav>
+                <?php endif; ?>
+            </div>
+        </details>
     </main>
 </body>
 </html>
