@@ -11,7 +11,7 @@ final class OrderAdminRepository
     {
     }
     /** @return array{items:list<array<string,mixed>>,total:int,page:int,pages:int,per_page:int,search:string,status:string} */
-    public function search(string $search, int $page = 1, int $perPage = 20, string $status = ''): array
+    public function search(string $search, int $page = 1, int $perPage = 10, string $status = ''): array
     {
         $search = trim(mb_substr($search, 0, 80));
         $status = in_array($status, self::STATUSES, true) ? $status : '';

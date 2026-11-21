@@ -7,8 +7,8 @@ $search = is_string($_GET['reference'] ?? null) ? $_GET['reference'] : '';
 $status = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
 $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT);
 $page = $page === false ? 1 : $page;
-// Taille de page des listes de commandes.
-const ADMIN_PER_PAGE = 20;
+// Taille de page commune aux listes de commandes et d'abonnés.
+const ADMIN_PER_PAGE = 10;
 $subsPage = filter_var($_GET['subs_page'] ?? 1, FILTER_VALIDATE_INT);
 $subsPage = $subsPage === false ? 1 : $subsPage;
 $error = '';
