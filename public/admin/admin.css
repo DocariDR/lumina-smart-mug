@@ -82,10 +82,6 @@ button,
   text-decoration: none;
 }
 
-form button[type="submit"] {
-  margin-top: 1.25rem;
-}
-
 .button-secondary {
   background: #e8edf7;
   color: #263553;
@@ -133,6 +129,10 @@ form button[type="submit"] {
 .admin-main {
   width: min(96%, 1500px);
   margin: 2rem auto;
+}
+
+[for="reference"] {
+  margin-bottom: 1.25rem;
 }
 
 .search-form {
