@@ -26,13 +26,15 @@ return [
     // Laisser à false en production : les adresses sont sinon conservées en clair dans les journaux.
     'log_client_ip' => false,
 
-    // Paramètres de la précommande. Montants en centimes, en USD. Livraison aux États-Unis uniquement.
+    // Valeurs PAR DÉFAUT de la précommande. Montants en centimes, en USD. Livraison aux États-Unis uniquement.
+    // Ces valeurs peuvent être remplacées depuis l'administration (table product_settings).
+    // « Réinitialiser » dans l'administration restaure ces défauts.
     'product' => [
-        'name' => 'Lumina Mug Gen 2',
+        'name' => 'Lumina Mug Gen',
         'unit_price_cents' => 9900,
         'shipping_cents' => 0,
         'currency' => 'USD',
-        'max_quantity' => 3,
+        'max_quantity' => 5,
     ],
     // Taux USD vers EUR en millionièmes, sans flottant : 920000 = 0,920000.
     // Ce taux est figé dans chaque commande. Le taux EUR/XOF est 655,957.
@@ -55,7 +57,7 @@ return [
         'tolerance' => 300,
     ],
 
-    // V5 : générer le hash avec password_hash('mot-de-passe-long', PASSWORD_DEFAULT).
+    // Hash du mot de passe administrateur : générer avec password_hash('mot-de-passe-long', PASSWORD_DEFAULT).
     // Ne jamais mettre le mot de passe en clair dans ce fichier.
     'admin' => [
         'username' => 'admin',
