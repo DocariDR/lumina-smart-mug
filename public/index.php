@@ -1,4 +1,15 @@
-<!DOCTYPE html>
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../src/bootstrap.php';
+
+use Lumina\Settings\ProductSettings;
+
+// Prix et nom affichés : valeurs effectives (administration ou défauts de config).
+$configFile = __DIR__ . '/../config/config.php';
+$config = is_file($configFile) ? require $configFile : [];
+$product = ProductSettings::forPublicSite($config)['product'];
+$priceLabel = ProductSettings::formatCents((int) $product['unit_price_cents']);
+?><!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
@@ -75,16 +86,16 @@
         <section id="pricing">
             <h2>Pricing</h2>
             <div class="pricing-card">
-                <h3>Lumina Mug Gen 2</h3>
-                <p class="price">$99.00</p>
-                <p>Product demonstration with a displayed price of $99.00.</p>
+                <h3><?= htmlspecialchars($product['name'], ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></h3>
+                <p class="price">$<?= $priceLabel ?></p>
+                <p>Product demonstration with a displayed price of $<?= $priceLabel ?>.</p>
                 <a class="buy-btn" href="order.php">Continue to the payment demo</a>
                 <p class="note">No real sale or delivery is currently offered. The button opens a FedaPay sandbox payment flow.</p>
             </div>
         </section>
     </main>
     <footer class="site-footer">
-        <p><a href="legal.html">Legal notice</a> · <a href="terms.html">Demonstration terms</a> · <a href="privacy.html">Privacy policy</a></p>
+        <p><a href="legal.html">Legal notice</a>  <a href="terms.php">Demonstration terms</a>  <a href="privacy.html">Privacy policy</a></p>
     </footer>
 </body>
 </html>
