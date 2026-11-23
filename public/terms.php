@@ -1,4 +1,14 @@
-<!DOCTYPE html>
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../src/bootstrap.php';
+
+use Lumina\Settings\ProductSettings;
+
+// Nom du produit : valeur effective (administration ou défaut de config).
+$configFile = __DIR__ . '/../config/config.php';
+$config = is_file($configFile) ? require $configFile : [];
+$productName = ProductSettings::forPublicSite($config)['product']['name'];
+?><!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
@@ -16,7 +26,7 @@
             <h1>Demonstration terms</h1>
             <p><strong>This website is a technical demonstration.</strong> It is not currently open for a real sale or a binding commercial preorder.</p>
             <h2>Product and price</h2>
-            <p>The Lumina Smart Mug Gen 2, the USD price and the indicative XOF conversion are displayed to demonstrate the preorder journey. They do not constitute a commercial offer.</p>
+            <p>The <?= htmlspecialchars($productName, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?>, the USD price and the indicative XOF conversion are displayed to demonstrate the preorder journey. They do not constitute a commercial offer.</p>
             <h2>Sandbox payment</h2>
             <p>The payment button may redirect you to a FedaPay sandbox page. Any transaction made there is a test transaction. It is not a real purchase and does not create an obligation to deliver a product.</p>
             <h2>Delivery and refunds</h2>
