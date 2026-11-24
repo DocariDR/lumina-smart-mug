@@ -1,9 +1,10 @@
 <?php
-
 declare(strict_types=1);
 require_once __DIR__ . '/../src/bootstrap.php';
 
 use Lumina\Order\UsStates;
+use Lumina\Settings\ProductSettings;
+
 start_secure_session();
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -16,14 +17,9 @@ unset($_SESSION['order_old'], $_SESSION['order_errors']);
 
 $configFile = __DIR__ . '/../config/config.php';
 $config = is_file($configFile) ? require $configFile : [];
-$product = $config['product'] ?? [
-    'name' => 'Lumina Mug Gen 2',
-    'unit_price_cents' => 9900,
-    'shipping_cents' => 0,
-    'currency' => 'USD',
-    'max_quantity' => 3,
-];
-$fx = $config['fx'] ?? ['usd_to_eur_rate_scaled' => 0, 'rate_at' => ''];
+$settings = ProductSettings::forPublicSite($config);
+$product = $settings['product'];
+$fx = $settings['fx'];
 $fxRateScaled = (int) ($fx['usd_to_eur_rate_scaled'] ?? 0);
 $fxRateScale = 1000000;
 $eurXofRateScaled = 655957;
@@ -115,16 +111,7 @@ $stateValue = old($oldInput, 'state_code');
         <p class="eyebrow">Lumina Smart Mug</p>
         <h1>Prepare your preorder</h1>
             <?php if ($errorFields !== []): ?>
-                <section class="order-error-summary" role="alert" aria-labelledby="error-summary-title">
-                    <h2 id="error-summary-title">Please correct the following:</h2>
-                    <ul>
-                        <?php foreach ($errorFields as $field): ?>
-                            <?php if (isset($fieldMessages[$field])): ?>
-                                <li><a href="#<?= e($field) ?>"><?= e($fieldMessages[$field]) ?></a></li>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    </ul>
-                </section>
+                <p class="order-error" role="alert">Please correct the highlighted information and try again.</p>
             <?php elseif ($status === 'invalid'): ?>
                 <p class="order-error" role="alert">Please check the information entered and try again.</p>
             <?php elseif (isset($messages[$status])): ?>
@@ -188,7 +175,7 @@ $stateValue = old($oldInput, 'state_code');
 
                     <label class="check-row">
                         <input id="cgv_accepted" type="checkbox" name="cgv_accepted" value="1" required<?= invalid_attrs($errorFields, 'cgv_accepted') ?> />
-                        <span>I accept the <a href="terms.html" target="_blank" rel="noopener">demonstration terms</a>.</span>
+                        <span>I accept the <a href="terms.php" target="_blank" rel="noopener">demonstration terms</a>.</span>
                     </label>
                     <?= field_error($errorFields, $fieldMessages, 'cgv_accepted') ?>
 

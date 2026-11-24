@@ -1,9 +1,12 @@
 <?php
 declare(strict_types=1);
+
 use Lumina\Database\Connection;
 use Lumina\Order\CurrencyConverter;
 use Lumina\Order\OrderRepository;
 use Lumina\Order\OrderService;
+use Lumina\Settings\ProductSettings;
+
 require_once __DIR__ . '/bootstrap.php';
 
 // Les erreurs de configuration lèvent une exception (et non un exit) : create-order.php
@@ -25,12 +28,13 @@ try {
     throw new RuntimeException('connexion à la base impossible : ' . $exception->getMessage(), 0, $exception);
 }
 
-$fx = $config['fx'] ?? [];
+// Paramètres effectifs : défauts de config, remplacés par ceux saisis dans l'administration.
+$settings = (new ProductSettings($pdo, $config))->effective();
 return new OrderService(
     new OrderRepository($pdo),
-    $config['product'] ?? [],
+    $settings['product'],
     new CurrencyConverter(
-        (int) ($fx['usd_to_eur_rate_scaled'] ?? 0),
-        (string) ($fx['rate_at'] ?? ''),
+        (int) $settings['fx']['usd_to_eur_rate_scaled'],
+        (string) $settings['fx']['rate_at'],
     ),
 );

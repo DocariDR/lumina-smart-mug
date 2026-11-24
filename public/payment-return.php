@@ -48,7 +48,7 @@ if (preg_match('/^[A-F0-9]{16}$/', $reference) === 1) {
             <h1>Payment status</h1>
             <?php if ($reference !== ''): ?><p>Reference: <strong><?= htmlspecialchars($reference, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></strong></p><?php endif; ?>
             <p><?= htmlspecialchars($message, ENT_QUOTES | ENT_HTML5, 'UTF-8') ?></p>
-            <p><a href="legal.html">Legal notice</a> · <a href="terms.html">Demonstration terms</a> · <a href="privacy.html">Privacy policy</a></p>
+            <p><a href="legal.html">Legal notice</a> · <a href="terms.php">Demonstration terms</a> · <a href="privacy.html">Privacy policy</a></p>
             <p><a href="/">Return to Lumina</a></p>
         </section>
     </main>

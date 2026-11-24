@@ -16,6 +16,12 @@ final class OrderService
         private readonly array $product,
         private readonly CurrencyConverter $converter,
     ) {
+        // Pas de valeurs de repli : une clé absente est une erreur de configuration, signalée explicitement.
+        foreach (['unit_price_cents', 'shipping_cents', 'currency', 'max_quantity'] as $key) {
+            if (!array_key_exists($key, $product)) {
+                throw new RuntimeException('Configuration produit incomplète : ' . $key);
+            }
+        }
     }
     /** @return array{reference:string, quantity:int, total_cents:int, total_xof:int, currency:string, rate:string} */
     public function create(array $input): array
@@ -28,7 +34,7 @@ final class OrderService
         $zip = $this->text($input['postal_code'] ?? '', 10);
         $country = strtoupper($this->text($input['country_code'] ?? '', 2));
         $quantity = filter_var($input['quantity'] ?? null, FILTER_VALIDATE_INT);
-        $maxQuantity = (int) ($this->product['max_quantity'] ?? 3);
+        $maxQuantity = (int) $this->product['max_quantity'];
 
         // On valide tous les champs avant de répondre, pour que le client
         // corrige tout d'un coup au lieu d'un champ à la fois.
@@ -67,9 +73,9 @@ final class OrderService
             throw new OrderValidationException($errors);
         }
 
-        $unitPrice = (int) ($this->product['unit_price_cents'] ?? 0);
-        $shipping = (int) ($this->product['shipping_cents'] ?? 0);
-        $currency = strtoupper((string) ($this->product['currency'] ?? 'USD'));
+        $unitPrice = (int) $this->product['unit_price_cents'];
+        $shipping = (int) $this->product['shipping_cents'];
+        $currency = strtoupper((string) $this->product['currency']);
         if ($unitPrice < 1 || $shipping < 0 || $currency !== 'USD') {
             // Erreur de configuration, pas une saisie : ne doit pas être présentée au client comme une erreur de formulaire.
             throw new RuntimeException('Configuration produit invalide.');
