@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
+
 use Lumina\Admin\AdminAuthenticator;
 use Lumina\Admin\OrderAdminRepository;
 use Lumina\Admin\SubscriberAdminRepository;
 use Lumina\Database\Connection;
 use Lumina\RateLimit\RateLimiter;
+use Lumina\Settings\ProductSettings;
 
 require_once __DIR__ . '/bootstrap.php';
 $configFile = __DIR__ . '/../config/config.php';
@@ -22,6 +24,7 @@ return [
     ),
     'orders' => new OrderAdminRepository($pdo),
     'subscribers' => new SubscriberAdminRepository($pdo),
+    'product_settings' => new ProductSettings($pdo, $config),
     'rate_limiter' => new RateLimiter($pdo, (string) ($config['ip_salt'] ?? '')),
     'config' => $config,
 ];

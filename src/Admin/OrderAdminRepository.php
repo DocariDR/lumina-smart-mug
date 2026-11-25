@@ -1,7 +1,10 @@
 <?php
 declare(strict_types=1);
+
 namespace Lumina\Admin;
+
 use PDO;
+
 final class OrderAdminRepository
 {
     /** Valeurs acceptées pour le filtre de statut (correspondent à l'enum de la table orders). */
@@ -10,6 +13,29 @@ final class OrderAdminRepository
     public function __construct(private readonly PDO $pdo)
     {
     }
+
+    /** @return array{order_reference:string,status:string,payment_provider:?string,payment_session_id:?string}|null */
+    public function findForRecheck(string $reference): ?array
+    {
+        $statement = $this->pdo->prepare(
+            'SELECT order_reference, status, payment_provider, payment_session_id
+             FROM orders
+             WHERE order_reference = :reference
+             LIMIT 1'
+        );
+        $statement->execute(['reference' => $reference]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($row)) {
+            return null;
+        }
+        return [
+            'order_reference' => (string) $row['order_reference'],
+            'status' => (string) $row['status'],
+            'payment_provider' => is_string($row['payment_provider'] ?? null) ? $row['payment_provider'] : null,
+            'payment_session_id' => is_string($row['payment_session_id'] ?? null) ? $row['payment_session_id'] : null,
+        ];
+    }
+
     /** @return array{items:list<array<string,mixed>>,total:int,page:int,pages:int,per_page:int,search:string,status:string} */
     public function search(string $search, int $page = 1, int $perPage = 10, string $status = ''): array
     {
