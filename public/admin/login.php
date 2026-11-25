@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="admin-body">
     <main class="admin-login">
-        <p class="admin-kicker">Lumina Smart Mug V5</p>
+        <p class="admin-kicker"><?= admin_e(admin_product_name()) ?></p>
         <h1>Administration</h1>
         <?php if ($error !== ''): ?><p class="admin-alert" role="alert"><?= admin_e($error) ?></p><?php endif; ?>
         <form method="post" autocomplete="on">

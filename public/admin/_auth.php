@@ -21,6 +21,13 @@ if (($_SESSION['admin_authenticated'] ?? false) === true) {
 if (empty($_SESSION['admin_csrf'])) {
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
 }
+/** Nom du produit affiché dans l'administration : valeur effective, défaut de config en repli. */
+function admin_product_name(): string
+{
+    $configFile = __DIR__ . '/../../config/config.php';
+    $config = is_file($configFile) ? require $configFile : [];
+    return \Lumina\Settings\ProductSettings::forPublicSite($config)['product']['name'];
+}
 function admin_e(string $value): string
 {
     return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
