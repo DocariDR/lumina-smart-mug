@@ -13,6 +13,19 @@ $subsPage = filter_var($_GET['subs_page'] ?? 1, FILTER_VALIDATE_INT);
 $subsPage = $subsPage === false ? 1 : $subsPage;
 $error = '';
 $subsError = '';
+$recheckMessages = [
+    'paid' => ['success', 'La commande a été marquée comme payée après vérification FedaPay.'],
+    'failed' => ['success', 'La commande a été marquée comme échouée après vérification FedaPay.'],
+    'still-pending' => ['info', 'FedaPay indique que la transaction est toujours en attente.'],
+    'not-applied' => ['info', 'Le paiement est approuvé, mais le statut local n’a pas été modifié. Vérification manuelle requise.'],
+    'unknown-status' => ['info', 'FedaPay a retourné un statut non traité automatiquement.'],
+    'rate-limited' => ['error', 'Trop de revérifications. Réessayez dans quelques minutes.'],
+    'not-eligible' => ['error', 'Cette commande n’est plus éligible à la revérification.'],
+    'invalid' => ['error', 'La référence de commande est invalide.'],
+    'error' => ['error', 'La revérification n’a pas pu être effectuée. Consultez les journaux serveur.'],
+];
+$recheck = is_string($_GET['recheck'] ?? null) ? $_GET['recheck'] : '';
+$recheckMessage = $recheckMessages[$recheck] ?? null;
 $result = ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'per_page' => ADMIN_PER_PAGE, 'search' => trim($search), 'status' => ''];
 $subscribers = ['items' => [], 'total' => 0, 'page' => 1, 'pages' => 1, 'per_page' => ADMIN_PER_PAGE, 'counts' => ['pending' => 0, 'confirmed' => 0, 'unsubscribed' => 0]];
 $services = null;
@@ -38,7 +51,9 @@ function admin_query_url(string $search, string $status, int $page): string
 function admin_subs_url(int $page): string
 {
     // Conserve les filtres des commandes et ne change que la page des abonnés.
-    return '?' . http_build_query(array_merge($_GET, ['subs_page' => $page]));
+    $query = $_GET;
+    unset($query['recheck']);
+    return '?' . http_build_query(array_merge($query, ['subs_page' => $page]));
 }
 const ADMIN_SUBSCRIBER_LABELS = ['pending' => 'En attente', 'confirmed' => 'Confirmé', 'unsubscribed' => 'Désabonné'];
 ?><!DOCTYPE html>
@@ -53,39 +68,45 @@ const ADMIN_SUBSCRIBER_LABELS = ['pending' => 'En attente', 'confirmed' => 'Conf
 </head>
 <body class="admin-body admin-dashboard">
     <header class="admin-header">
-        <div><p class="admin-kicker">Lumina Smart Mug V5</p><h1>Commandes</h1></div>
+        <div><p class="admin-kicker"><?= admin_e(admin_product_name()) ?></p><h1>Commandes</h1></div>
         <div class="admin-user">Connecté : <strong><?= admin_e($_SESSION['admin_username']) ?></strong>
+            <a class="button-secondary" href="settings.php">Paramètres produit</a>
             <form method="post" action="logout.php" class="inline-form">
                 <input type="hidden" name="csrf_token" value="<?= admin_e($_SESSION['admin_csrf']) ?>" />
-                <button class="button-secondary" type="submit">Se déconnecter</button>
+                <button class="button-logout" type="submit">Se déconnecter</button>
             </form>
         </div>
     </header>
     <main class="admin-main">
         <form class="search-form" method="get">
-            <label for="reference">Rechercher par référence de commande</label>
             <div class="search-row">
-                <input id="reference" name="reference" type="search" value="<?= admin_e($result['search']) ?>" maxlength="80" placeholder="Ex. 603C703A451E13F8" />
-                <button type="submit">Rechercher</button>
-                <?php if ($result['search'] !== '' || $result['status'] !== ''): ?><a class="button-secondary" href="index.php">Réinitialiser</a><?php endif; ?>
-            </div>
-            <div class="search-row">
-                <label for="status">Statut</label>
-                <select id="status" name="status">
-                    <option value=""<?= $result['status'] === '' ? ' selected' : '' ?>>Tous les statuts</option>
-                    <?php foreach (\Lumina\Admin\OrderAdminRepository::STATUSES as $option): ?>
-                        <option value="<?= admin_e($option) ?>"<?= $result['status'] === $option ? ' selected' : '' ?>><?= admin_e($option) ?></option>
-                    <?php endforeach; ?>
-                </select>
+                <div class="search-field">
+                    <label for="reference">Référence de commande</label>
+                    <input id="reference" name="reference" type="search" value="<?= admin_e($result['search']) ?>" maxlength="80" placeholder="Ex. 603C703A451E13F8" />
+                </div>
+                <div class="search-field">
+                    <label for="status">Statut</label>
+                    <select id="status" name="status">
+                        <option value=""<?= $result['status'] === '' ? ' selected' : '' ?>>Tous les statuts</option>
+                        <?php foreach (\Lumina\Admin\OrderAdminRepository::STATUSES as $option): ?>
+                            <option value="<?= admin_e($option) ?>"<?= $result['status'] === $option ? ' selected' : '' ?>><?= admin_e($option) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="search-actions">
+                    <button type="submit">Appliquer</button>
+                    <?php if ($result['search'] !== '' || $result['status'] !== ''): ?><a class="button-secondary" href="index.php">Réinitialiser</a><?php endif; ?>
+                </div>
             </div>
         </form>
         <?php if ($error !== ''): ?><p class="admin-alert" role="alert"><?= admin_e($error) ?></p><?php endif; ?>
+        <?php if ($recheckMessage !== null): ?><p class="admin-alert admin-alert-<?= admin_e($recheckMessage[0]) ?>" role="<?= $recheckMessage[0] === 'error' ? 'alert' : 'status' ?>"><?= admin_e($recheckMessage[1]) ?></p><?php endif; ?>
         <p class="result-count"><?= number_format((int) $result['total'], 0, ',', ' ') ?> commande(s) trouvée(s)</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau des commandes">
             <table>
                 <caption class="visually-hidden">Liste des commandes</caption>
                 <thead><tr>
-                    <th scope="col">Référence</th><th scope="col">Client</th><th scope="col">Quantité</th><th scope="col">Montant USD</th><th scope="col">Montant XOF</th><th scope="col">Statut</th><th scope="col">Paiement</th><th scope="col">Créée le</th><th scope="col">Payée le</th>
+                    <th scope="col">Référence</th><th scope="col">Client</th><th scope="col">Quantité</th><th scope="col">Montant USD</th><th scope="col">Montant XOF</th><th scope="col">Statut</th><th scope="col">Paiement</th><th scope="col">Créée le</th><th scope="col">Payée le</th><th scope="col">Action</th>
                 </tr></thead>
                 <tbody>
                 <?php foreach ($result['items'] as $order): ?>
@@ -99,9 +120,27 @@ const ADMIN_SUBSCRIBER_LABELS = ['pending' => 'En attente', 'confirmed' => 'Conf
                         <td><?= admin_e((string) ($order['payment_provider'] ?? '')) ?><br><small><?= admin_e((string) ($order['payment_session_id'] ?? '')) ?></small></td>
                         <td><?= admin_e((string) ($order['created_at'] ?? '')) ?></td>
                         <td><?= admin_e((string) ($order['paid_at'] ?? '')) ?></td>
+                        <td>
+                            <?php if (($order['status'] ?? '') === 'pending' && ($order['payment_provider'] ?? '') === 'fedapay' && !empty($order['payment_session_id'])): ?>
+                                <details class="recheck-control">
+                                    <summary>Revérifier</summary>
+                                    <p>Interroger FedaPay pour cette transaction ?</p>
+                                    <form method="post" action="recheck.php">
+                                        <input type="hidden" name="csrf_token" value="<?= admin_e($_SESSION['admin_csrf']) ?>" />
+                                        <input type="hidden" name="reference" value="<?= admin_e((string) $order['order_reference']) ?>" />
+                                        <input type="hidden" name="return_reference" value="<?= admin_e($result['search']) ?>" />
+                                        <input type="hidden" name="return_status" value="<?= admin_e($result['status']) ?>" />
+                                        <input type="hidden" name="return_page" value="<?= (int) $result['page'] ?>" />
+                                        <button class="button-secondary" type="submit">Confirmer</button>
+                                    </form>
+                                </details>
+                            <?php else: ?>
+                                <span aria-hidden="true">-</span><span class="visually-hidden">Aucune action</span>
+                            <?php endif; ?>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
-                <?php if ($result['items'] === []): ?><tr><td colspan="9" class="empty">Aucune commande à afficher.</td></tr><?php endif; ?>
+                <?php if ($result['items'] === []): ?><tr><td colspan="10" class="empty">Aucune commande à afficher.</td></tr><?php endif; ?>
                 </tbody>
             </table>
         </div>
