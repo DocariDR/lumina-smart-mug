@@ -92,12 +92,12 @@ body {
 
 .container {
     max-width: 900px;
-    margin: 100px auto 40px auto;
+    margin: 50px auto 40px auto;
     padding: 0 20px;
 }
 
 section {
-    padding: 60px 0;
+    padding: 32px 0;
     border-bottom: 1px solid #eaeaea;
     text-align: center;
     scroll-margin-top: 90px;
@@ -109,7 +109,7 @@ section:last-child {
 
 section h2 {
     font-size: 2rem;
-    margin-bottom: 30px;
+    margin-bottom: 20px;
     color: #222;
 }
 
@@ -178,6 +178,10 @@ section h2 {
 
 .consent input {
     margin-top: 4px;
+    /* La case ne doit jamais être comprimée par le texte à côté. */
+    flex: 0 0 20px;
+    width: 20px;
+    min-width: 20px;
 }
 
 /* Masquer l'apparence native tout en gardant l'élément accessible */
@@ -328,7 +332,23 @@ input[type="checkbox"]:checked::before {
         max-width: 300px;
     }
 
-    .container {
+    .container:has(#hero) {
         margin-top: 140px;
+    }
+}
+
+/* Titres réduits sur petit écran */
+@media (max-width: 650px) {
+    section {
+        padding: 24px 0;
+    }
+    h1 {
+        font-size: 1.6rem;
+        line-height: 1.25;
+    }
+    h2,
+    section h2 {
+        font-size: 1.35rem;
+        margin-bottom: 16px;
     }
 }
